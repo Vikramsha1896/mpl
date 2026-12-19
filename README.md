@@ -53,6 +53,19 @@ Players are **not** pre-loaded by default. Open **Admin** and click **↑ Upload
 - **CSV Export**: Export player directory and team rosters from the **Players** and **Teams** tabs.
 - **Live Board** auto-refreshes every 2 seconds with a hammered celebration banner, live bidding war trail, and Top Buys leaderboard.
 
+## Deploy to GitHub Pages
+
+This repo includes [.github/workflows/deploy.yml](.github/workflows/deploy.yml) to deploy automatically when you push to `main`:
+
+1. Push your branch from your terminal:
+   ```bash
+   git push -u origin main
+   ```
+2. On GitHub, open **Settings → Pages → Build and deployment → Source** and select **GitHub Actions**.
+3. Your site will publish at `https://<username>.github.io/<repo>/` (Admin at `/<repo>/admin`).
+
+> **Important:** GitHub Pages hosts static files only — it cannot run JSON Server. On GitHub Pages the app automatically runs in **Local mode** (`localStorage` + `BroadcastChannel`), which syncs **Admin** and **Live board** tabs in real time inside the same browser (e.g., laptop + HDMI projector window). For real-time sync across separate phones/laptops over the internet, host the JSON Server backend separately (e.g., Render/Railway) and build with `VITE_API_URL=https://your-api-url`.
+
 ## Important
 
 JSON Server is a lightweight event/local-LAN database. Back up `db.json` before starting your live auction, and avoid running multiple JSON Server instances against the same file.

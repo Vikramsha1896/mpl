@@ -92,7 +92,7 @@ export function AdminLogin({ onSuccess }) {
         </form>
 
         <div className="login-footer">
-          <a href="/">← Back to Live board</a>
+          <a href={import.meta.env.BASE_URL || '/'}>← Back to Live board</a>
         </div>
       </div>
     </div>

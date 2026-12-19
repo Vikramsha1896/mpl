@@ -13,6 +13,12 @@ import {
 } from './utils/auth.js';
 import { buildImportedPlayers } from './utils/excel.js';
 import {
+  getStorageMode,
+  loadAuctionState,
+  saveAuctionState,
+  subscribeLocalUpdates
+} from './utils/storage.js';
+import {
   buildFreshState,
   evaluateTeamBid,
   formatPoints,
@@ -41,7 +47,7 @@ function getInitialRoute() {
   const role = params.get('role');
   const tabParam = params.get('tab');
 
-  const isAdmin = path === '/admin' || role === 'admin' || view === 'admin';
+  const isAdmin = path === '/admin' || path.endsWith('/admin') || role === 'admin' || view === 'admin';
   if (isAdmin) {
     const valid = ADMIN_TABS.some(t => t.id === tabParam) ? tabParam : 'admin';
     return { isAdmin: true, tab: valid };
@@ -56,6 +62,8 @@ function App() {
   const initialRoute = getInitialRoute();
   const isAdmin = initialRoute.isAdmin;
   const tabs = isAdmin ? ADMIN_TABS : USER_TABS;
+  const storageMode = getStorageMode();
+  const baseUrl = import.meta.env.BASE_URL || '/';
 
   const [state, setState] = useState(() => normalizeState(null));
   const [loaded, setLoaded] = useState(false);
@@ -96,7 +104,7 @@ function App() {
     try {
       const url = new URL(window.location.href);
       if (isAdmin) {
-        if (url.pathname.replace(/\/+$/, '') !== '/admin') {
+        if (!url.pathname.replace(/\/+$/, '').endsWith('/admin')) {
           url.searchParams.set('view', 'admin');
         }
         url.searchParams.set('tab', nextTab);
@@ -116,9 +124,7 @@ function App() {
     if (savingRef.current) return;
     const reqVersion = versionRef.current;
     try {
-      const res = await fetch('/state', { cache: 'no-store' });
-      if (!res.ok) throw new Error('Could not read auction data from server.');
-      const raw = await res.json();
+      const raw = await loadAuctionState();
       // Drop stale poll responses if a save started or finished while polling.
       if (savingRef.current || versionRef.current !== reqVersion) return;
       const normalized = normalizeState(raw);
@@ -128,27 +134,7 @@ function App() {
       setLoadError('');
       setLastSync(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
     } catch (e) {
-      const handleLogout = useCallback(() => {
-    clearAdminSession();
-    setAdminAuthed(false);
-    setAdminUser('');
-    setImportOpen(false);
-    setTabState('admin');
-  }, []);
-
-  if (isAdmin && !adminAuthed) {
-    return (
-      <AdminLogin
-        onSuccess={user => {
-          setAdminUser(user);
-          setAdminAuthed(true);
-          showToast(`Welcome, ${user}!`, 'success', 2000);
-        }}
-      />
-    );
-  }
-
-  if (!loaded) {
+      if (!loaded) {
         setLoadError(e.message || 'Unable to connect to JSON Server on port 4000.');
       } else {
         showToast(e.message || 'Sync failed — retrying…', 'error', 3000);
@@ -159,9 +145,12 @@ function App() {
   useEffect(() => {
     if (isAdmin && !adminAuthed) return undefined;
     refresh();
+    if (storageMode === 'local') {
+      return subscribeLocalUpdates(refresh);
+    }
     const timer = window.setInterval(refresh, 2000);
     return () => window.clearInterval(timer);
-  }, [isAdmin, adminAuthed, refresh]);
+  }, [isAdmin, adminAuthed, storageMode, refresh]);
 
   const save = useCallback(async (nextRaw, successMessage, successType = 'success') => {
     if (savingRef.current) return false;
@@ -173,13 +162,7 @@ function App() {
         ...nextRaw,
         updatedAt: new Date().toISOString()
       };
-      const res = await fetch('/state', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      if (!res.ok) throw new Error('Unable to save auction update. Please retry.');
-      const saved = normalizeState(await res.json());
+      const saved = normalizeState(await saveAuctionState(payload));
       versionRef.current += 1;
       setState(saved);
       stateRef.current = saved;
@@ -550,7 +533,7 @@ function App() {
             <>
               <a
                 className="user-view-link"
-                href="/"
+                href={baseUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 title="Open the public User view (Live board & Teams only) in a new tab"
@@ -569,7 +552,7 @@ function App() {
           )}
           <div className="sync">
             <i className={busy ? 'saving' : ''} />
-            {busy ? 'Saving…' : `Live · ${lastSync || 'syncing'}`}
+            {busy ? 'Saving…' : storageMode === 'local' ? 'Local mode · same browser' : `Live · ${lastSync || 'syncing'}`}
           </div>
         </div>
       </header>
