@@ -716,6 +716,15 @@ export function AdminDesk({
                   <div className="history-player">
                     <b>{p?.name || h.playerId}</b>
                     <small>{p?.type || ''} {h.at ? `· ${formatTimeAgo(h.at)}` : ''}</small>
+                    <span className="history-mobile-team">
+                      {t ? (
+                        <span className="team-inline-badge badge-xs" style={{ '--team-color': pal.color, '--team-soft': pal.soft }}>
+                          <i className="dot" /> {t.name}
+                        </span>
+                      ) : (
+                        <span className="status unsold badge-xs">UNSOLD</span>
+                      )}
+                    </span>
                   </div>
                   <div className="history-team">
                     {t ? (

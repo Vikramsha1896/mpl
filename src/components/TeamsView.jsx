@@ -64,7 +64,7 @@ export function TeamsView({ state, isAdmin = false }) {
           </div>
         </div>
 
-        <div className="team-grid">
+        <div className="team-grid team-grid-expanded">
           {state.teams.map((team, idx) => {
             const pal = getTeamPalette(team.id, idx);
             const m = getTeamMetrics(team, state.rules);

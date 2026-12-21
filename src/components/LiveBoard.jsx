@@ -10,8 +10,23 @@ import {
   hasPreviousTeam
 } from '../utils/auction.js';
 
+const CONFETTI_PIECES = Array.from({ length: 24 }, (_, i) => {
+  const angle = (i / 24) * Math.PI * 2;
+  const dist = 120 + (i % 4) * 58;
+  return {
+    id: i,
+    tx: `${Math.round(Math.cos(angle) * dist)}px`,
+    ty: `${Math.round(Math.sin(angle) * dist - 30)}px`,
+    rot: `${(i % 2 === 0 ? 1 : -1) * (160 + (i % 5) * 45)}deg`,
+    delay: `${(i % 6) * 0.04}s`,
+    colorIndex: i % 4
+  };
+});
+
 export function LiveBoard({ state, lastSync }) {
   const [now, setNow] = useState(Date.now());
+  const [dismissedKey, setDismissedKey] = useState('');
+
   const current = state.players.find(p => p.id === state.currentPlayerId) || null;
   const currentTeamIdx = state.teams.findIndex(t => t.id === state.currentTeamId);
   const currentTeam = currentTeamIdx >= 0 ? state.teams[currentTeamIdx] : null;
@@ -21,18 +36,41 @@ export function LiveBoard({ state, lastSync }) {
   const basePrice = state.rules.basePrice;
   const maxSlots = state.rules.maxSlots;
 
-  // Keep fresh "HAMMERED!" banner visible for 15 seconds after a sale/unsold event.
+  const resultKey = state.lastResult?.at ? `${state.lastResult.playerId}-${state.lastResult.at}` : '';
+
+  // Tick while a recent result is active so the overlay and hero banner auto-expire cleanly.
   useEffect(() => {
     if (!state.lastResult?.at) return undefined;
-    const t = setInterval(() => setNow(Date.now()), 2000);
-    return () => clearInterval(t);
+    setNow(Date.now());
+    const t = window.setInterval(() => setNow(Date.now()), 500);
+    return () => window.clearInterval(t);
   }, [state.lastResult?.at]);
 
-  const showLastBanner = useMemo(() => {
-    if (current || !state.lastResult?.at) return false;
-    const ageMs = now - new Date(state.lastResult.at).getTime();
-    return Number.isFinite(ageMs) && ageMs >= -5000 && ageMs < 15000;
-  }, [current, state.lastResult, now]);
+  const resultAgeMs = useMemo(() => {
+    if (!state.lastResult?.at) return Number.POSITIVE_INFINITY;
+    return now - new Date(state.lastResult.at).getTime();
+  }, [state.lastResult, now]);
+
+  const showLastBanner = !current && Boolean(state.lastResult?.at) && resultAgeMs >= -5000 && resultAgeMs < 18000;
+  const isSoldResult = Boolean(state.lastResult?.teamId);
+  const overlayDuration = isSoldResult ? 5500 : 4500;
+  const showCrackOverlay =
+    showLastBanner &&
+    resultAgeMs < overlayDuration &&
+    Boolean(resultKey) &&
+    dismissedKey !== resultKey;
+
+  useEffect(() => {
+    if (!showCrackOverlay) return undefined;
+    const onKey = e => {
+      if (e.key === 'Escape' || e.key === ' ') {
+        e.preventDefault();
+        setDismissedKey(resultKey);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [showCrackOverlay, resultKey]);
 
   const counts = useMemo(() => {
     let available = 0;
@@ -62,6 +100,107 @@ export function LiveBoard({ state, lastSync }) {
 
   return (
     <main className="wrap">
+      {/* Fullscreen IPL-style Cracking SOLD / UNSOLD Overlay */}
+      {showCrackOverlay && bannerPlayer && (
+        <div
+          key={resultKey}
+          className={`crack-overlay ${bannerTeam ? 'is-sold' : 'is-unsold'}`}
+          role="dialog"
+          aria-live="assertive"
+          aria-label={bannerTeam ? `${bannerPlayer.name} sold to ${bannerTeam.name}` : `${bannerPlayer.name} unsold`}
+          onClick={() => setDismissedKey(resultKey)}
+          style={bannerPal ? {
+            '--crack-accent': bannerPal.color,
+            '--crack-dark': bannerPal.dark,
+            '--overlay-duration': `${overlayDuration}ms`
+          } : {
+            '--overlay-duration': `${overlayDuration}ms`
+          }}
+        >
+          <div className="crack-stage" onClick={e => e.stopPropagation()}>
+            {/* Radial shockwave ring */}
+            <div className="crack-shockwave" aria-hidden="true" />
+
+            {/* SOLD confetti burst OR UNSOLD shattering crack lines */}
+            {bannerTeam ? (
+              <div className="confetti-burst" aria-hidden="true">
+                {CONFETTI_PIECES.map(piece => (
+                  <i
+                    key={piece.id}
+                    className={`confetti-piece c${piece.colorIndex}`}
+                    style={{
+                      '--tx': piece.tx,
+                      '--ty': piece.ty,
+                      '--rot': piece.rot,
+                      '--delay': piece.delay
+                    }}
+                  />
+                ))}
+              </div>
+            ) : (
+              <svg className="crack-svg" viewBox="0 0 600 400" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+                <path d="M300 185 L260 120 L215 92 L170 40" />
+                <path d="M300 185 L345 128 L410 95 L465 30" />
+                <path d="M300 185 L235 210 L175 265 L95 310" />
+                <path d="M300 185 L368 218 L435 255 L520 330" />
+                <path d="M300 185 L295 100 L315 20" />
+                <path d="M300 185 L312 275 L288 375" />
+                <path d="M260 120 L275 72" />
+                <path d="M368 218 L392 162" />
+              </svg>
+            )}
+
+            <button
+              type="button"
+              className="crack-close"
+              aria-label="Close overlay"
+              onClick={() => setDismissedKey(resultKey)}
+            >
+              ×
+            </button>
+
+            <div className="crack-gavel" aria-hidden="true">🔨</div>
+
+            <div className="crack-avatar-ring">
+              <PlayerAvatar player={bannerPlayer} size="xl" />
+            </div>
+
+            <div className={`crack-stamp ${bannerTeam ? 'sold' : 'unsold'}`}>
+              {bannerTeam ? 'SOLD!' : 'UNSOLD'}
+            </div>
+
+            <h2 className="crack-player-name">{bannerPlayer.name}</h2>
+            <p className="crack-player-meta">
+              {bannerPlayer.village || 'Village N/A'} · {bannerPlayer.type}
+            </p>
+
+            {bannerTeam ? (
+              <div className="crack-result-box sold">
+                <div className="crack-winner">
+                  <span className="leader-badge">{getTeamInitials(bannerTeam.name)}</span>
+                  <div>
+                    <small>SOLD TO</small>
+                    <b>{bannerTeam.name}</b>
+                  </div>
+                </div>
+                <div className="crack-price tabular">
+                  <small>WINNING BID</small>
+                  <strong>{formatNumber(state.lastResult.price)} <span>PTS</span></strong>
+                </div>
+              </div>
+            ) : (
+              <div className="crack-result-box unsold">
+                <strong>PASSED TO ROUND 2</strong>
+                <small>No bids placed at base price {formatPoints(basePrice)}</small>
+              </div>
+            )}
+
+            <span className="crack-tap-hint">Tap anywhere to dismiss</span>
+            <div className="crack-progress" aria-hidden="true"><i /></div>
+          </div>
+        </div>
+      )}
+
       <section className="hero">
         <div className="hero-top">
           <div>
@@ -142,12 +281,22 @@ export function LiveBoard({ state, lastSync }) {
           <div
             className={`hammer-banner ${bannerTeam ? 'sold-banner' : 'unsold-banner'}`}
             style={bannerPal ? { '--leader-color': bannerPal.color } : undefined}
+            onClick={() => setDismissedKey('')}
+            role="button"
+            tabIndex={0}
+            title="Tap to replay celebration"
+            onKeyDown={e => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setDismissedKey('');
+              }
+            }}
           >
             <PlayerAvatar player={bannerPlayer} size="xl" />
             <div className="hammer-banner-body">
-              <span className="hammer-stamp">{bannerTeam ? 'SOLD!' : 'UNSOLD'}</span>
+              <span className="hammer-stamp stamp-angled">{bannerTeam ? 'SOLD!' : 'UNSOLD'}</span>
               <h2>{bannerPlayer.name}</h2>
-              <p>{bannerPlayer.village} · {bannerPlayer.type}</p>
+              <p>{bannerPlayer.village || 'Village N/A'} · {bannerPlayer.type}</p>
             </div>
             {bannerTeam ? (
               <div className="hammer-banner-price">
@@ -217,7 +366,7 @@ export function LiveBoard({ state, lastSync }) {
                 <div className="bar"><i style={{ width: `${m.spentPct}%` }} /></div>
                 <div className="team-foot tabular">
                   <span>Spent {formatNumber(m.spent)}</span>
-                  <span>{m.slotsLeft} slots left</span>
+                  <span>{m.slotsLeft} left</span>
                 </div>
               </article>
             );
@@ -244,7 +393,19 @@ export function LiveBoard({ state, lastSync }) {
                   <div className="history-row" key={`${h.playerId}-${h.at}-${i}`}>
                     <div className="history-player">
                       <b>{p?.name || 'Player'}</b>
-                      <small>{p?.type || ''} {h.at ? `· ${formatTimeAgo(h.at)}` : ''}</small>
+                      <small>
+                        {p?.type || ''}
+                        {h.at ? ` · ${formatTimeAgo(h.at)}` : ''}
+                      </small>
+                      <span className="history-mobile-team">
+                        {t ? (
+                          <span className="team-inline-badge badge-xs" style={{ '--team-color': pal.color, '--team-soft': pal.soft }}>
+                            <i className="dot" /> {t.name}
+                          </span>
+                        ) : (
+                          <span className="status unsold badge-xs">UNSOLD</span>
+                        )}
+                      </span>
                     </div>
                     <div className="history-team">
                       {t ? (

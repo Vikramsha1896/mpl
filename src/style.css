@@ -25,15 +25,19 @@
   box-sizing: border-box;
 }
 
+html,
 body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
 }
 
 button {
   font: inherit;
   cursor: pointer;
+  touch-action: manipulation;
 }
 
 button:focus-visible,
@@ -2099,6 +2103,348 @@ nav button.active {
   background: rgba(255, 255, 255, 0.12);
   border: 2px solid rgba(255, 255, 255, 0.35);
   animation: hammerIn 0.28s ease;
+  cursor: pointer;
+}
+
+.stamp-angled {
+  display: inline-block;
+  transform: rotate(-5deg);
+  border: 2px solid currentColor;
+  letter-spacing: 2.2px;
+  animation: stampSlam 0.42s cubic-bezier(0.2, 0.9, 0.25, 1.25);
+}
+
+/* ==================== CRACKING SOLD / UNSOLD OVERLAY ==================== */
+.crack-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+  background: rgba(6, 12, 30, 0.84);
+  backdrop-filter: blur(8px);
+  animation: fadeIn 0.18s ease;
+  cursor: pointer;
+}
+
+.crack-overlay.is-sold {
+  background:
+    radial-gradient(circle at 50% 42%, rgba(16, 185, 129, 0.42), rgba(6, 16, 38, 0.9) 62%);
+}
+
+.crack-overlay.is-unsold {
+  background:
+    radial-gradient(circle at 50% 42%, rgba(239, 68, 68, 0.34), rgba(14, 10, 20, 0.92) 64%);
+}
+
+.crack-stage {
+  position: relative;
+  width: min(520px, 100%);
+  border-radius: 26px;
+  padding: 34px 26px 24px;
+  text-align: center;
+  color: #ffffff;
+  overflow: hidden;
+  cursor: default;
+  border: 2px solid rgba(255, 255, 255, 0.28);
+  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.55);
+  animation: cardImpact 0.42s cubic-bezier(0.18, 0.9, 0.25, 1.15);
+}
+
+.crack-overlay.is-sold .crack-stage {
+  background: linear-gradient(155deg, #052e23 0%, #0b2458 55%, var(--crack-dark, #0f2e7a) 100%);
+  border-color: rgba(250, 204, 21, 0.72);
+  box-shadow:
+    0 0 0 1px rgba(250, 204, 21, 0.35),
+    0 0 65px rgba(16, 185, 129, 0.42),
+    0 32px 80px rgba(0, 0, 0, 0.6);
+}
+
+.crack-overlay.is-unsold .crack-stage {
+  background: linear-gradient(155deg, #321015 0%, #1d1527 60%, #111827 100%);
+  border-color: rgba(251, 146, 60, 0.72);
+  box-shadow:
+    0 0 58px rgba(239, 68, 68, 0.35),
+    0 32px 80px rgba(0, 0, 0, 0.62);
+  animation: cardCrackShake 0.48s cubic-bezier(0.22, 0.9, 0.28, 1);
+}
+
+.crack-shockwave {
+  position: absolute;
+  left: 50%;
+  top: 42%;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  border: 4px solid rgba(250, 204, 21, 0.85);
+  transform: translate(-50%, -50%) scale(0.2);
+  opacity: 0;
+  pointer-events: none;
+  animation: shockwaveExpand 0.7s ease-out 0.12s forwards;
+}
+
+.crack-overlay.is-unsold .crack-shockwave {
+  border-color: rgba(251, 146, 60, 0.8);
+}
+
+.crack-svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0.78;
+}
+
+.crack-svg path {
+  fill: none;
+  stroke: rgba(254, 215, 170, 0.85);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 420;
+  stroke-dashoffset: 420;
+  filter: drop-shadow(0 0 6px rgba(249, 115, 22, 0.85));
+  animation: drawCrack 0.45s ease-out 0.14s forwards;
+}
+
+.confetti-burst {
+  position: absolute;
+  left: 50%;
+  top: 38%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+}
+
+.confetti-piece {
+  position: absolute;
+  width: 10px;
+  height: 16px;
+  border-radius: 2px;
+  opacity: 0;
+  animation: confettiFly 1.15s cubic-bezier(0.16, 0.85, 0.3, 1) var(--delay, 0s) forwards;
+}
+
+.confetti-piece.c0 { background: #facc15; }
+.confetti-piece.c1 { background: #34d399; }
+.confetti-piece.c2 { background: #ffffff; }
+.confetti-piece.c3 { background: var(--crack-accent, #38bdf8); }
+
+.crack-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 3;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  background: rgba(0, 0, 0, 0.28);
+  color: #ffffff;
+  font-size: 20px;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+}
+
+.crack-close:hover {
+  background: rgba(0, 0, 0, 0.5);
+}
+
+.crack-gavel {
+  position: relative;
+  z-index: 2;
+  font-size: 38px;
+  line-height: 1;
+  margin-bottom: 10px;
+  transform-origin: bottom right;
+  animation: gavelDrop 0.45s cubic-bezier(0.25, 1.35, 0.35, 1) both;
+}
+
+.crack-avatar-ring {
+  position: relative;
+  z-index: 2;
+  display: inline-flex;
+  padding: 5px;
+  border-radius: 26px;
+  background: linear-gradient(135deg, #facc15, rgba(255, 255, 255, 0.35));
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.38);
+}
+
+.crack-overlay.is-unsold .crack-avatar-ring {
+  background: linear-gradient(135deg, #fb923c, rgba(239, 68, 68, 0.5));
+}
+
+.crack-stamp {
+  position: relative;
+  z-index: 3;
+  display: inline-block;
+  margin: -14px auto 10px;
+  padding: 6px 26px;
+  border-radius: 10px;
+  font: 800 38px/1 'Manrope', sans-serif;
+  letter-spacing: 5px;
+  transform: rotate(-6deg);
+  border: 4px solid currentColor;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
+  animation: stampSlam 0.46s cubic-bezier(0.2, 1.15, 0.28, 1) 0.14s both;
+}
+
+.crack-stamp.sold {
+  background: #facc15;
+  color: #064e3b;
+  border-color: #fef08a;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.crack-stamp.unsold {
+  background: #ef4444;
+  color: #fff7ed;
+  border-color: #fed7aa;
+}
+
+.crack-player-name {
+  position: relative;
+  z-index: 2;
+  margin: 4px 0 6px;
+  font: 800 34px/1.08 'Manrope', sans-serif;
+  color: #ffffff;
+  word-break: break-word;
+}
+
+.crack-player-meta {
+  position: relative;
+  z-index: 2;
+  margin: 0 0 18px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #dbeafe;
+}
+
+.crack-result-box {
+  position: relative;
+  z-index: 2;
+  border-radius: 16px;
+  padding: 15px 18px;
+  margin-bottom: 14px;
+}
+
+.crack-result-box.sold {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  background: rgba(0, 0, 0, 0.34);
+  border: 1px solid rgba(250, 204, 21, 0.45);
+}
+
+.crack-winner {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  text-align: left;
+  min-width: 0;
+}
+
+.crack-winner .leader-badge {
+  width: 40px;
+  height: 40px;
+  background: var(--crack-accent, #2563eb);
+  font-size: 14px;
+}
+
+.crack-winner small,
+.crack-price small,
+.crack-result-box.unsold small {
+  display: block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 1.4px;
+  color: #cbd5e1;
+}
+
+.crack-winner b {
+  display: block;
+  font: 800 20px/1.15 'Manrope', sans-serif;
+  color: #ffffff;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.crack-price {
+  text-align: right;
+  flex: none;
+}
+
+.crack-price strong {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  justify-content: flex-end;
+  font: 800 32px/1 'Manrope', sans-serif;
+  color: var(--gold);
+}
+
+.crack-price strong span {
+  font-size: 12px;
+  color: #fde68a;
+}
+
+.crack-result-box.unsold {
+  background: rgba(0, 0, 0, 0.34);
+  border: 1px solid rgba(251, 146, 60, 0.42);
+}
+
+.crack-result-box.unsold strong {
+  display: block;
+  font: 800 18px 'Manrope', sans-serif;
+  letter-spacing: 1.4px;
+  color: #fed7aa;
+  margin-bottom: 4px;
+}
+
+.crack-tap-hint {
+  position: relative;
+  z-index: 2;
+  display: block;
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.crack-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 5px;
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.crack-progress i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  background: linear-gradient(90deg, #facc15, #34d399);
+  animation: countdownBar var(--overlay-duration, 5500ms) linear forwards;
+}
+
+.crack-overlay.is-unsold .crack-progress i {
+  background: linear-gradient(90deg, #fb923c, #ef4444);
+}
+
+.history-mobile-team {
+  display: none;
+  margin-top: 5px;
+}
+
+.badge-xs {
+  font-size: 10px !important;
+  padding: 2px 8px !important;
 }
 
 .hammer-banner.sold-banner {
@@ -2730,6 +3076,74 @@ footer span {
   100% { opacity: 1; transform: scale(1); }
 }
 
+@keyframes gavelDrop {
+  0% { opacity: 0; transform: rotate(-55deg) translateY(-22px) scale(1.2); }
+  60% { opacity: 1; transform: rotate(12deg) translateY(3px) scale(1.05); }
+  100% { opacity: 1; transform: rotate(-8deg) translateY(0) scale(1); }
+}
+
+@keyframes stampSlam {
+  0% { opacity: 0; transform: rotate(-16deg) scale(2.4); }
+  55% { opacity: 1; transform: rotate(-5deg) scale(0.94); }
+  80% { transform: rotate(-7deg) scale(1.04); }
+  100% { opacity: 1; transform: rotate(-6deg) scale(1); }
+}
+
+@keyframes cardImpact {
+  0% { opacity: 0; transform: scale(0.84) translateY(18px); }
+  65% { opacity: 1; transform: scale(1.02) translateY(-2px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes cardCrackShake {
+  0% { opacity: 0; transform: scale(0.88); }
+  30% { opacity: 1; transform: scale(1.02) translateX(-7px) rotate(-1deg); }
+  48% { transform: translateX(7px) rotate(1deg); }
+  64% { transform: translateX(-5px) rotate(-0.5deg); }
+  80% { transform: translateX(4px); }
+  100% { opacity: 1; transform: translateX(0) rotate(0); }
+}
+
+@keyframes shockwaveExpand {
+  0% { opacity: 0.9; transform: translate(-50%, -50%) scale(0.2); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(4.8); }
+}
+
+@keyframes drawCrack {
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes confettiFly {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0deg) scale(0.7); }
+  75% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--tx), var(--ty)) rotate(var(--rot)) scale(1.05); }
+}
+
+@keyframes countdownBar {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crack-stage,
+  .crack-stamp,
+  .crack-gavel,
+  .crack-shockwave,
+  .crack-svg path,
+  .confetti-piece,
+  .stamp-angled,
+  .live-points-num,
+  .spotlight-points {
+    animation: none !important;
+  }
+  .crack-svg path {
+    stroke-dashoffset: 0;
+  }
+  .confetti-burst {
+    display: none;
+  }
+}
+
 /* ==================== RESPONSIVE ==================== */
 @media (max-width: 1120px) {
   .purse-strip {
@@ -2750,17 +3164,36 @@ footer span {
   .header {
     height: auto;
     flex-wrap: wrap;
-    padding: 10px 16px;
-    gap: 10px;
+    padding: 10px 14px;
+    gap: 8px 10px;
   }
   .brand {
     min-width: 0;
     flex: 1;
   }
+  .header-right {
+    gap: 7px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .sync {
+    font-size: 11px;
+  }
   nav {
     order: 3;
     width: 100%;
     overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+  nav::-webkit-scrollbar {
+    display: none;
+  }
+  nav button {
+    flex: none;
+    white-space: nowrap;
+    padding: 8px 13px;
   }
   .paddle-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2784,25 +3217,224 @@ footer span {
 }
 
 @media (max-width: 640px) {
+  .header {
+    padding: 9px 12px;
+  }
+  .brand-mark {
+    width: 34px;
+    height: 34px;
+    font-size: 18px;
+  }
+  .brand b {
+    font-size: 12px;
+  }
+  .brand small {
+    font-size: 8px;
+    letter-spacing: 1.5px;
+  }
+  .user-view-link,
+  .btn-logout {
+    padding: 5px 9px;
+    font-size: 10px;
+  }
+  .sync {
+    font-size: 10px;
+  }
   .wrap {
-    padding: 16px 12px 44px;
+    padding: 12px 10px 42px;
+  }
+  .hero {
+    border-radius: 17px;
+    padding: 18px 14px;
+  }
+  .hero h1 {
+    font-size: 20px;
+  }
+  .live-tag {
+    font-size: 10px;
+    padding: 5px 10px;
+  }
+  .live-stage {
+    margin-top: 14px;
+    padding: 16px 13px;
+    gap: 16px;
+  }
+  .avatar-xl {
+    width: 84px;
+    height: 84px;
+    border-radius: 18px;
+    font-size: 30px;
+  }
+  .avatar-lg {
+    width: 66px;
+    height: 66px;
+    border-radius: 16px;
+    font-size: 24px;
+  }
+  .live-player-name {
+    font-size: 26px;
+  }
+  .live-player-sub {
+    font-size: 13px;
+  }
+  .live-points-num {
+    font-size: 34px;
+  }
+  .live-team-badge {
+    justify-content: center;
+  }
+  .live-team-badge b {
+    font-size: 18px;
+  }
+  .bid-trail {
+    -webkit-overflow-scrolling: touch;
+  }
+  .summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin: 12px 0 22px;
+  }
+  .summary > div {
+    padding: 12px 13px;
+  }
+  .summary b {
+    font-size: 22px;
+  }
+  .team-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .team-grid-expanded {
+    grid-template-columns: 1fr;
+  }
+  .team-card {
+    padding: 12px 11px;
+  }
+  .team-icon {
+    width: 30px;
+    height: 30px;
+    border-radius: 8px;
+    font-size: 11px;
+  }
+  .team-card-title b {
+    font-size: 12.5px;
+  }
+  .team-card-title small {
+    font-size: 10px;
+  }
+  .remaining {
+    font-size: 18px;
+    margin-top: 10px;
+  }
+  .team-foot {
+    font-size: 10px;
+  }
+  .lead-pill {
+    font-size: 8px;
+    padding: 3px 5px;
+  }
+  .spotlight {
+    padding: 15px 14px;
+    border-radius: 16px;
   }
   .spotlight-grid {
     grid-template-columns: 1fr;
+    gap: 12px;
   }
   .spotlight-name {
-    font-size: 25px;
+    font-size: 24px;
   }
   .spotlight-points {
-    font-size: 38px;
+    font-size: 36px;
   }
-  .picker-grid,
-  .team-grid,
-  .summary {
+  .spotlight-bid {
+    min-width: 0;
+    padding: 10px 14px;
+  }
+  .leader-name {
+    font-size: 19px;
+  }
+  .paddles-section {
+    padding: 12px 10px;
+    border-radius: 15px;
+  }
+  .paddle-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .team-paddle {
+    padding: 11px 10px 10px;
+    min-height: 106px;
+    border-radius: 12px;
+    gap: 5px;
+  }
+  .paddle-badge {
+    width: 24px;
+    height: 24px;
+    border-radius: 7px;
+    font-size: 10px;
+  }
+  .paddle-action {
+    font-size: 9px;
+    padding: 3px 6px;
+  }
+  .paddle-name {
+    font-size: 13.5px;
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .paddle-points {
+    font-size: 19px;
+  }
+  .paddle-pts-unit {
+    font-size: 9.5px;
+  }
+  .paddle-foot {
+    font-size: 9.5px;
+  }
+  .hammer-bar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 10px;
+  }
+  .hammer-sold {
+    order: -1;
+    grid-column: 1 / -1;
+    min-width: 0;
+    padding: 15px 14px;
+    font-size: 14px;
+  }
+  .hammer-undo,
+  .hammer-unsold {
+    padding: 12px 10px;
+    font-size: 11.5px;
+  }
+  .hammer-cancel,
+  .hammer-bar .inline-confirm {
+    grid-column: 1 / -1;
+    justify-content: center;
+  }
+  .picker-grid {
     grid-template-columns: 1fr;
   }
   .purse-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 7px;
+  }
+  .admin-topbar h1 {
+    font-size: 20px;
+  }
+  .admin-topbar-stats {
+    gap: 6px;
+  }
+  .stat-pill,
+  .rule-toggle,
+  .btn-fresh-start {
+    font-size: 10.5px;
+    padding: 6px 9px;
   }
   .live-bid-col {
     grid-template-columns: 1fr;
@@ -2812,22 +3444,43 @@ footer span {
     flex-direction: column;
     text-align: center;
   }
+  .hammer-banner {
+    padding: 18px 14px;
+    gap: 12px;
+  }
+  .hammer-banner-body h2 {
+    font-size: 26px;
+  }
+  .hammer-banner-price strong {
+    font-size: 25px;
+  }
   .chips,
   .spotlight-meta {
     justify-content: center;
   }
   .hammer-banner-price {
     text-align: center;
-  }
-  .hammer-bar {
-    flex-direction: column;
-    align-items: stretch;
+    min-width: 0;
   }
   .history-row {
-    grid-template-columns: 1fr auto;
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding: 11px 12px;
   }
   .history-team {
     display: none;
+  }
+  .history-mobile-team {
+    display: block;
+  }
+  .section-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  .section-head.compact {
+    flex-direction: row;
+    align-items: center;
+    flex-wrap: wrap;
   }
   .directory-search,
   .picker-search {
@@ -2836,6 +3489,12 @@ footer span {
   }
   .paddle-key {
     display: none;
+  }
+  .modal-card {
+    padding: 18px 15px;
+    border-radius: 16px;
+    max-height: calc(100dvh - 24px);
+    overflow-y: auto;
   }
   .modal-summary {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -2849,5 +3508,58 @@ footer span {
   }
   .modal-actions-right {
     justify-content: flex-end;
+  }
+  .crack-stage {
+    padding: 26px 16px 20px;
+    border-radius: 20px;
+  }
+  .crack-stamp {
+    font-size: 30px;
+    padding: 5px 20px;
+    letter-spacing: 3.5px;
+  }
+  .crack-player-name {
+    font-size: 26px;
+  }
+  .crack-result-box.sold {
+    flex-direction: column;
+    text-align: center;
+    gap: 10px;
+  }
+  .crack-winner {
+    justify-content: center;
+    text-align: center;
+  }
+  .crack-price {
+    text-align: center;
+  }
+  .crack-price strong {
+    justify-content: center;
+    font-size: 28px;
+  }
+  .toast {
+    left: 12px;
+    right: 12px;
+    top: auto;
+    bottom: 14px;
+    max-width: none;
+  }
+  .login-card {
+    padding: 26px 20px 22px;
+  }
+}
+
+@media (max-width: 390px) {
+  .paddle-name {
+    font-size: 12.5px;
+  }
+  .paddle-points {
+    font-size: 17px;
+  }
+  .team-card-title b {
+    font-size: 11.5px;
+  }
+  .remaining {
+    font-size: 16px;
   }
 }
