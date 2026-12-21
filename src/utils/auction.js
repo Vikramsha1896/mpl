@@ -11,14 +11,14 @@ export const DEFAULT_RULES = {
 
 // Distinct, high-contrast IPL-style team identities mapped by team ID (fallback cycles cleanly).
 export const TEAM_PALETTES = [
-  { color: '#2563eb', soft: '#eff6ff', border: '#bfdbfe', dark: '#1e3a8a', text: '#1d4ed8' }, // t1 Alpha - Royal Blue
-  { color: '#dc2626', soft: '#fef2f2', border: '#fecaca', dark: '#991b1b', text: '#b91c1c' }, // t2 Royal Rockers - Crimson
-  { color: '#d97706', soft: '#fffbeb', border: '#fde68a', dark: '#92400e', text: '#b45309' }, // t3 Super Challengers - Gold
-  { color: '#059669', soft: '#ecfdf5', border: '#a7f3d0', dark: '#065f46', text: '#047857' }, // t4 Mathi Brothers - Emerald
-  { color: '#7c3aed', soft: '#f5f3ff', border: '#ddd6fe', dark: '#5b21b6', text: '#6d28d9' }, // t5 Ravanan Mobiles - Violet
-  { color: '#0284c7', soft: '#f0f9ff', border: '#bae6fd', dark: '#075985', text: '#0369a1' }, // t6 Blue Titans - Sky Cyan
-  { color: '#ea580c', soft: '#fff7ed', border: '#fed7aa', dark: '#9a3412', text: '#c2410c' }, // t7 Dominators - Fierce Orange
-  { color: '#0f766e', soft: '#f0fdfa', border: '#99f6e4', dark: '#115e59', text: '#0f766e' }  // t8 Original Gangsters - Teal
+  { color: '#2563eb', soft: '#eff6ff', border: '#bfdbfe', dark: '#1e3a8a', text: '#1d4ed8' }, // t1 Mathi Brothers - Royal Blue
+  { color: '#dc2626', soft: '#fef2f2', border: '#fecaca', dark: '#991b1b', text: '#b91c1c' }, // t2 PKCC vallalar warriors - Crimson
+  { color: '#d97706', soft: '#fffbeb', border: '#fde68a', dark: '#92400e', text: '#b45309' }, // t3 Rajthilak brothers - Gold
+  { color: '#059669', soft: '#ecfdf5', border: '#a7f3d0', dark: '#065f46', text: '#047857' }, // t4 EMR Boys - Emerald
+  { color: '#7c3aed', soft: '#f5f3ff', border: '#ddd6fe', dark: '#5b21b6', text: '#6d28d9' }, // t5 Rise of the kings - Violet
+  { color: '#0284c7', soft: '#f0f9ff', border: '#bae6fd', dark: '#075985', text: '#0369a1' }, // t6 Alpha - Sky Cyan
+  { color: '#ea580c', soft: '#fff7ed', border: '#fed7aa', dark: '#9a3412', text: '#c2410c' }, // t7 Ravanan Strikers - Fierce Orange
+  { color: '#0f766e', soft: '#f0fdfa', border: '#99f6e4', dark: '#115e59', text: '#0f766e' }  // t8 OG Gansters - Teal
 ];
 
 export const ROLES = ['All', 'Batsman', 'All Rounder', 'Bowler', 'Keeper'];
