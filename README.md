@@ -64,7 +64,10 @@ This repo includes [.github/workflows/deploy.yml](.github/workflows/deploy.yml) 
 2. On GitHub, open **Settings → Pages → Build and deployment → Source** and select **GitHub Actions**.
 3. Your site will publish at `https://<username>.github.io/<repo>/` (Admin at `/<repo>/admin`).
 
-> **Important:** GitHub Pages hosts static files only — it cannot run JSON Server. On GitHub Pages the app automatically runs in **Local mode** (`localStorage` + `BroadcastChannel`), which syncs **Admin** and **Live board** tabs in real time inside the same browser (e.g., laptop + HDMI projector window). For real-time sync across separate phones/laptops over the internet, host the JSON Server backend separately (e.g., Render/Railway) and build with `VITE_API_URL=https://your-api-url`.
+> **Important:** GitHub Pages hosts static files only — it cannot run JSON Server itself.
+> - **Without `VITE_API_URL`**: GitHub Pages runs in **Local mode** (`localStorage` + `BroadcastChannel`, 2s fallback check), syncing tabs inside the **same browser**.
+> - **For real 2-second JSON Server sync across ALL phones/laptops on GitHub Pages**: deploy `json-server` on Render/Railway (Start command: `npx json-server --watch db.json --host 0.0.0.0 --port $PORT`), add repository variable **`VITE_API_URL`** (`https://your-service.onrender.com`) in **Settings → Secrets and variables → Actions → Variables**, and re-run **Deploy to GitHub Pages**.
+> - **For same Wi-Fi without cloud hosting**: run `npm run dev` on the auctioneer laptop and open `http://<laptop-ip>:5173/` on every User device (`http://<laptop-ip>:5173/admin` on Admin). Both poll JSON Server every 2 seconds automatically.
 
 ## Important
 

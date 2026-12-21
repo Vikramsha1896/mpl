@@ -73,11 +73,13 @@ function App() {
   const [toast, setToast] = useState(null);
   const [busy, setBusy] = useState(false);
   const [lastSync, setLastSync] = useState('');
+  const [syncOffline, setSyncOffline] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [importOpen, setImportOpen] = useState(false);
 
   const stateRef = useRef(state);
   const savingRef = useRef(false);
+  const pollingRef = useRef(false);
   const versionRef = useRef(0);
   const toastTimerRef = useRef(null);
 
@@ -121,7 +123,8 @@ function App() {
   }, [isAdmin]);
 
   const refresh = useCallback(async () => {
-    if (savingRef.current) return;
+    if (savingRef.current || pollingRef.current) return;
+    pollingRef.current = true;
     const reqVersion = versionRef.current;
     try {
       const raw = await loadAuctionState();
@@ -132,24 +135,40 @@ function App() {
       stateRef.current = normalized;
       setLoaded(true);
       setLoadError('');
+      setSyncOffline(false);
       setLastSync(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
     } catch (e) {
       if (!loaded) {
         setLoadError(e.message || 'Unable to connect to JSON Server on port 4000.');
       } else {
-        showToast(e.message || 'Sync failed — retrying…', 'error', 3000);
+        setSyncOffline(true);
       }
+    } finally {
+      pollingRef.current = false;
     }
-  }, [loaded, showToast]);
+  }, [loaded]);
 
   useEffect(() => {
     if (isAdmin && !adminAuthed) return undefined;
     refresh();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refresh();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+
     if (storageMode === 'local') {
-      return subscribeLocalUpdates(refresh);
+      const unsub = subscribeLocalUpdates(refresh);
+      return () => {
+        document.removeEventListener('visibilitychange', onVisible);
+        unsub();
+      };
     }
+
     const timer = window.setInterval(refresh, 2000);
-    return () => window.clearInterval(timer);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.clearInterval(timer);
+    };
   }, [isAdmin, adminAuthed, storageMode, refresh]);
 
   const save = useCallback(async (nextRaw, successMessage, successType = 'success') => {
@@ -167,6 +186,7 @@ function App() {
       setState(saved);
       stateRef.current = saved;
       setLoaded(true);
+      setSyncOffline(false);
       setLastSync(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' }));
       if (successMessage) showToast(successMessage, successType, 2600);
       return true;
@@ -551,8 +571,14 @@ function App() {
             </>
           )}
           <div className="sync">
-            <i className={busy ? 'saving' : ''} />
-            {busy ? 'Saving…' : storageMode === 'local' ? 'Local mode · same browser' : `Live · ${lastSync || 'syncing'}`}
+            <i className={busy ? 'saving' : syncOffline ? 'offline' : ''} />
+            {busy
+              ? 'Saving…'
+              : syncOffline
+                ? 'Reconnecting…'
+                : storageMode === 'local'
+                  ? 'Local mode · same browser'
+                  : `Live · 2s · ${lastSync || 'syncing'}`}
           </div>
         </div>
       </header>

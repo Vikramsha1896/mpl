@@ -3,7 +3,10 @@ import seedDb from '../../db.json';
 const LOCAL_KEY = 'mpl_s4_auction_state_v1';
 const CHANNEL_NAME = 'mpl_s4_auction_sync_v1';
 
-const configuredApi = (import.meta.env?.VITE_API_URL || '').trim().replace(/\/+$/, '');
+const configuredApi = (import.meta.env?.VITE_API_URL || '')
+  .trim()
+  .replace(/\/+$/, '')
+  .replace(/\/state$/i, '');
 const envMode = (import.meta.env?.VITE_STORAGE_MODE || '').trim().toLowerCase();
 
 export function getStorageMode() {
@@ -15,7 +18,7 @@ export function getStorageMode() {
   return 'api';
 }
 
-function getApiEndpoint() {
+export function getApiEndpoint() {
   return configuredApi ? `${configuredApi}/state` : '/state';
 }
 
@@ -44,11 +47,20 @@ export async function loadAuctionState() {
     return readLocalState();
   }
 
-  const res = await fetch(getApiEndpoint(), { cache: 'no-store' });
-  if (!res.ok) throw new Error('Could not read auction data from server.');
+  const sep = getApiEndpoint().includes('?') ? '&' : '?';
+  const url = `${getApiEndpoint()}${sep}_=${Date.now()}`;
+  const res = await fetch(url, {
+    method: 'GET',
+    cache: 'no-store',
+    headers: {
+      'Cache-Control': 'no-cache',
+      Pragma: 'no-cache'
+    }
+  });
+  if (!res.ok) throw new Error('Could not read auction data from JSON Server.');
   const ct = res.headers.get('content-type') || '';
   if (!ct.includes('application/json')) {
-    throw new Error('Server did not return JSON auction data.');
+    throw new Error('JSON Server did not return valid JSON.');
   }
   return res.json();
 }
@@ -63,7 +75,7 @@ export async function saveAuctionState(payload) {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload)
   });
-  if (!res.ok) throw new Error('Unable to save auction update. Please retry.');
+  if (!res.ok) throw new Error('Unable to save auction update to JSON Server.');
   return res.json();
 }
 
@@ -81,8 +93,12 @@ export function subscribeLocalUpdates(onChange) {
     ch.onmessage = () => onChange();
   }
 
+  // Fallback 2-second check in case a backgrounded tab missed an event.
+  const timer = window.setInterval(onChange, 2000);
+
   return () => {
     window.removeEventListener('storage', onStorage);
+    window.clearInterval(timer);
     if (ch) ch.close();
   };
 }

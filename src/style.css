@@ -365,6 +365,11 @@ nav button.active {
   animation: pulseDot 0.7s infinite;
 }
 
+.sync i.offline {
+  background: #ef4444;
+  animation: pulseDot 1s infinite;
+}
+
 /* ==================== LAYOUT & COMMON ==================== */
 .wrap {
   width: 100%;
