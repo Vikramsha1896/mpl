@@ -13,7 +13,7 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   build:
@@ -34,8 +34,8 @@ jobs:
       - name: Build static site
         env:
           VITE_BASE_PATH: /${{ github.event.repository.name }}/
-          VITE_API_URL: ${{ vars.VITE_API_URL }}
-          VITE_STORAGE_MODE: ${{ vars.VITE_API_URL != '' && 'remote' || 'local' }}
+          VITE_API_URL: ${{ vars.VITE_API_URL || 'https://mpl-auction-api.onrender.com' }}
+          VITE_STORAGE_MODE: remote
         run: npm run build
 
       - name: Upload Pages artifact
