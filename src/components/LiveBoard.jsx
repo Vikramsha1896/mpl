@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { PlayerAvatar } from './PlayerAvatar.jsx';
 import {
   formatNumber,
@@ -24,8 +24,8 @@ const CONFETTI_PIECES = Array.from({ length: 24 }, (_, i) => {
 });
 
 export function LiveBoard({ state, lastSync }) {
-  const [now, setNow] = useState(Date.now());
-  const [dismissedKey, setDismissedKey] = useState('');
+  const [activeOverlay, setActiveOverlay] = useState(null); // { key, result, startedAt, duration }
+  const seenResultKeyRef = useRef(null);
 
   const current = state.players.find(p => p.id === state.currentPlayerId) || null;
   const currentTeamIdx = state.teams.findIndex(t => t.id === state.currentTeamId);
@@ -36,41 +36,76 @@ export function LiveBoard({ state, lastSync }) {
   const basePrice = state.rules.basePrice;
   const maxSlots = state.rules.maxSlots;
 
-  const resultKey = state.lastResult?.at ? `${state.lastResult.playerId}-${state.lastResult.at}` : '';
+  const lastResult = state.lastResult || null;
+  const resultKey = lastResult?.at ? `${lastResult.playerId}-${lastResult.at}` : '';
 
-  // Tick while a recent result is active so the overlay and hero banner auto-expire cleanly.
+  // Trigger the cracking overlay purely on state transition (immune to device clock differences!).
   useEffect(() => {
-    if (!state.lastResult?.at) return undefined;
-    setNow(Date.now());
-    const t = window.setInterval(() => setNow(Date.now()), 500);
-    return () => window.clearInterval(t);
-  }, [state.lastResult?.at]);
+    if (!resultKey) {
+      seenResultKeyRef.current = '';
+      setActiveOverlay(null);
+      return;
+    }
 
-  const resultAgeMs = useMemo(() => {
-    if (!state.lastResult?.at) return Number.POSITIVE_INFINITY;
-    return now - new Date(state.lastResult.at).getTime();
-  }, [state.lastResult, now]);
+    // First snapshot on page load: don't slam an old past result over the user's screen,
+    // unless the timestamp is genuinely fresh (within 5s of local clock).
+    if (seenResultKeyRef.current === null) {
+      seenResultKeyRef.current = resultKey;
+      const age = Date.now() - new Date(lastResult.at).getTime();
+      if (!current && Number.isFinite(age) && age >= -5000 && age < 5000) {
+        const duration = lastResult.teamId ? 5500 : 4500;
+        setActiveOverlay({ key: resultKey, result: lastResult, duration });
+      }
+      return;
+    }
 
-  const showLastBanner = !current && Boolean(state.lastResult?.at) && resultAgeMs >= -5000 && resultAgeMs < 18000;
-  const isSoldResult = Boolean(state.lastResult?.teamId);
-  const overlayDuration = isSoldResult ? 5500 : 4500;
-  const showCrackOverlay =
-    showLastBanner &&
-    resultAgeMs < overlayDuration &&
-    Boolean(resultKey) &&
-    dismissedKey !== resultKey;
+    // Any new SOLD / UNSOLD hammered while the Live Board is open always fires the full overlay!
+    if (seenResultKeyRef.current !== resultKey) {
+      seenResultKeyRef.current = resultKey;
+      if (!current) {
+        const duration = lastResult.teamId ? 5500 : 4500;
+        setActiveOverlay({ key: resultKey, result: lastResult, duration });
+      }
+    }
+  }, [resultKey, lastResult, current]);
+
+  // Clear overlay immediately when the next player goes live.
+  useEffect(() => {
+    if (current && activeOverlay) {
+      setActiveOverlay(null);
+    }
+  }, [current, activeOverlay]);
+
+  // Auto-dismiss overlay after its exact local duration (always 5.5s SOLD / 4.5s UNSOLD).
+  useEffect(() => {
+    if (!activeOverlay) return undefined;
+    const timer = window.setTimeout(() => setActiveOverlay(null), activeOverlay.duration);
+    return () => window.clearTimeout(timer);
+  }, [activeOverlay]);
+
+  const showLastBanner = !current && Boolean(lastResult?.playerId);
+  const showCrackOverlay = !current && Boolean(activeOverlay);
+  const overlayResult = activeOverlay?.result || lastResult;
+  const overlayDuration = activeOverlay?.duration || (overlayResult?.teamId ? 5500 : 4500);
+
+  const dismissOverlay = () => setActiveOverlay(null);
+  const replayOverlay = () => {
+    if (!lastResult || current) return;
+    const duration = lastResult.teamId ? 5500 : 4500;
+    setActiveOverlay({ key: `${resultKey}-${Date.now()}`, result: lastResult, duration });
+  };
 
   useEffect(() => {
     if (!showCrackOverlay) return undefined;
     const onKey = e => {
       if (e.key === 'Escape' || e.key === ' ') {
         e.preventDefault();
-        setDismissedKey(resultKey);
+        dismissOverlay();
       }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [showCrackOverlay, resultKey]);
+  }, [showCrackOverlay]);
 
   const counts = useMemo(() => {
     let available = 0;
@@ -91,27 +126,34 @@ export function LiveBoard({ state, lastSync }) {
       .slice(0, 5);
   }, [state.players]);
 
-  const bannerPlayer = showLastBanner ? state.players.find(p => p.id === state.lastResult.playerId) : null;
-  const bannerTeamIdx = showLastBanner && state.lastResult.teamId
-    ? state.teams.findIndex(t => t.id === state.lastResult.teamId)
+  const bannerPlayer = showLastBanner ? state.players.find(p => p.id === lastResult.playerId) : null;
+  const bannerTeamIdx = showLastBanner && lastResult.teamId
+    ? state.teams.findIndex(t => t.id === lastResult.teamId)
     : -1;
   const bannerTeam = bannerTeamIdx >= 0 ? state.teams[bannerTeamIdx] : null;
   const bannerPal = bannerTeam ? getTeamPalette(bannerTeam.id, bannerTeamIdx) : null;
 
+  const overlayPlayer = showCrackOverlay ? state.players.find(p => p.id === overlayResult?.playerId) : null;
+  const overlayTeamIdx = showCrackOverlay && overlayResult?.teamId
+    ? state.teams.findIndex(t => t.id === overlayResult.teamId)
+    : -1;
+  const overlayTeam = overlayTeamIdx >= 0 ? state.teams[overlayTeamIdx] : null;
+  const overlayPal = overlayTeam ? getTeamPalette(overlayTeam.id, overlayTeamIdx) : null;
+
   return (
     <main className="wrap">
       {/* Fullscreen IPL-style Cracking SOLD / UNSOLD Overlay */}
-      {showCrackOverlay && bannerPlayer && (
+      {showCrackOverlay && overlayPlayer && (
         <div
-          key={resultKey}
-          className={`crack-overlay ${bannerTeam ? 'is-sold' : 'is-unsold'}`}
+          key={activeOverlay.key}
+          className={`crack-overlay ${overlayTeam ? 'is-sold' : 'is-unsold'}`}
           role="dialog"
           aria-live="assertive"
-          aria-label={bannerTeam ? `${bannerPlayer.name} sold to ${bannerTeam.name}` : `${bannerPlayer.name} unsold`}
-          onClick={() => setDismissedKey(resultKey)}
-          style={bannerPal ? {
-            '--crack-accent': bannerPal.color,
-            '--crack-dark': bannerPal.dark,
+          aria-label={overlayTeam ? `${overlayPlayer.name} sold to ${overlayTeam.name}` : `${overlayPlayer.name} unsold`}
+          onClick={dismissOverlay}
+          style={overlayPal ? {
+            '--crack-accent': overlayPal.color,
+            '--crack-dark': overlayPal.dark,
             '--overlay-duration': `${overlayDuration}ms`
           } : {
             '--overlay-duration': `${overlayDuration}ms`
@@ -122,7 +164,7 @@ export function LiveBoard({ state, lastSync }) {
             <div className="crack-shockwave" aria-hidden="true" />
 
             {/* SOLD confetti burst OR UNSOLD shattering crack lines */}
-            {bannerTeam ? (
+            {overlayTeam ? (
               <div className="confetti-burst" aria-hidden="true">
                 {CONFETTI_PIECES.map(piece => (
                   <i
@@ -154,7 +196,7 @@ export function LiveBoard({ state, lastSync }) {
               type="button"
               className="crack-close"
               aria-label="Close overlay"
-              onClick={() => setDismissedKey(resultKey)}
+              onClick={dismissOverlay}
             >
               ×
             </button>
@@ -162,30 +204,30 @@ export function LiveBoard({ state, lastSync }) {
             <div className="crack-gavel" aria-hidden="true">🔨</div>
 
             <div className="crack-avatar-ring">
-              <PlayerAvatar player={bannerPlayer} size="xl" />
+              <PlayerAvatar player={overlayPlayer} size="xl" />
             </div>
 
-            <div className={`crack-stamp ${bannerTeam ? 'sold' : 'unsold'}`}>
-              {bannerTeam ? 'SOLD!' : 'UNSOLD'}
+            <div className={`crack-stamp ${overlayTeam ? 'sold' : 'unsold'}`}>
+              {overlayTeam ? 'SOLD!' : 'UNSOLD'}
             </div>
 
-            <h2 className="crack-player-name">{bannerPlayer.name}</h2>
+            <h2 className="crack-player-name">{overlayPlayer.name}</h2>
             <p className="crack-player-meta">
-              {bannerPlayer.village || 'Village N/A'} · {bannerPlayer.type}
+              {overlayPlayer.village || 'Village N/A'} · {overlayPlayer.type}
             </p>
 
-            {bannerTeam ? (
+            {overlayTeam ? (
               <div className="crack-result-box sold">
                 <div className="crack-winner">
-                  <span className="leader-badge">{getTeamInitials(bannerTeam.name)}</span>
+                  <span className="leader-badge">{getTeamInitials(overlayTeam.name)}</span>
                   <div>
                     <small>SOLD TO</small>
-                    <b>{bannerTeam.name}</b>
+                    <b>{overlayTeam.name}</b>
                   </div>
                 </div>
                 <div className="crack-price tabular">
                   <small>WINNING BID</small>
-                  <strong>{formatNumber(state.lastResult.price)} <span>PTS</span></strong>
+                  <strong>{formatNumber(overlayResult.price)} <span>PTS</span></strong>
                 </div>
               </div>
             ) : (
@@ -281,14 +323,14 @@ export function LiveBoard({ state, lastSync }) {
           <div
             className={`hammer-banner ${bannerTeam ? 'sold-banner' : 'unsold-banner'}`}
             style={bannerPal ? { '--leader-color': bannerPal.color } : undefined}
-            onClick={() => setDismissedKey('')}
+            onClick={replayOverlay}
             role="button"
             tabIndex={0}
             title="Tap to replay celebration"
             onKeyDown={e => {
               if (e.key === 'Enter' || e.key === ' ') {
                 e.preventDefault();
-                setDismissedKey('');
+                replayOverlay();
               }
             }}
           >
@@ -302,12 +344,14 @@ export function LiveBoard({ state, lastSync }) {
               <div className="hammer-banner-price">
                 <small>SOLD TO</small>
                 <b>{bannerTeam.name}</b>
-                <strong className="tabular">{formatPoints(state.lastResult.price)}</strong>
+                <strong className="tabular">{formatPoints(lastResult.price)}</strong>
+                <span className="hammer-replay-pill">Replay ↻</span>
               </div>
             ) : (
               <div className="hammer-banner-price">
                 <small>STATUS</small>
                 <b>Passed to Round 2</b>
+                <span className="hammer-replay-pill">Replay ↻</span>
               </div>
             )}
           </div>

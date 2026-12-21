@@ -2511,6 +2511,19 @@ nav button.active {
   color: var(--gold);
 }
 
+.hammer-replay-pill {
+  display: inline-block;
+  margin-top: 8px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  color: #e2eaff;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  padding: 3px 10px;
+  border-radius: 999px;
+}
+
 .waiting {
   text-align: center;
   padding: 36px 12px 20px;
